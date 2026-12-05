@@ -1,0 +1,263 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Kidney Stone Classification</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    background: #0f172a;
+    color: #f8fafc;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    min-height: 100vh;
+    padding: 24px;
+  }
+  header { margin-bottom: 32px; text-align: center; }
+  h1 { font-size: 1.75rem; margin-bottom: 8px; letter-spacing: -0.5px; }
+  p.sub { color: #94a3b8; font-size: 0.95rem; }
+
+  .card {
+    background: #1e293b;
+    border: 1px solid #334155;
+    border-radius: 16px;
+    padding: 32px 28px;
+    width: 100%;
+    max-width: 480px;
+    box-shadow: 0 10px 25px -5px rgba(0,0,0,0.3);
+  }
+  .drop-zone {
+    border: 2px dashed #475569;
+    border-radius: 12px;
+    padding: 40px 20px;
+    text-align: center;
+    cursor: pointer;
+    transition: border-color 0.2s, background 0.2s;
+    margin-bottom: 20px;
+    position: relative;
+  }
+  .drop-zone:hover, .drop-zone.dragover {
+    border-color: #38bdf8;
+    background: rgba(56, 189, 248, 0.05);
+  }
+  .drop-zone input { display: none; }
+  .drop-zone p { color: #cbd5e1; font-size: 0.95rem; }
+  .drop-zone .hint { font-size: 0.8rem; color: #64748b; margin-top: 6px; }
+
+  .preview {
+    display: none;
+    margin-top: 16px;
+    border-radius: 10px;
+    overflow: hidden;
+    border: 1px solid #334155;
+    max-width: 100%;
+    max-height: 300px;
+  }
+  .preview img { display: block; max-width: 100%; max-height: 300px; }
+  .remove { margin-top: 8px; background: transparent; border: none; color: #f87171; cursor: pointer; font-size: 0.85rem; text-decoration: underline; }
+  .remove:hover { color: #fb7185; }
+
+  button.predict {
+    width: 100%;
+    padding: 12px;
+    border: none;
+    border-radius: 10px;
+    background: #38bdf8;
+    color: #0f172a;
+    font-weight: 700;
+    font-size: 1rem;
+    cursor: pointer;
+    margin-top: 16px;
+    transition: background 0.2s, transform 0.1s;
+    display: none;
+  }
+  button.predict:hover { background: #7dd3fc; }
+  button.predict:active { transform: scale(0.98); }
+  button.predict:disabled { opacity: 0.6; cursor: not-allowed; background: #475569; }
+
+  .result {
+    margin-top: 20px;
+    padding: 16px;
+    border-radius: 10px;
+    text-align: center;
+    display: none;
+    animation: slideIn 0.3s ease;
+  }
+  @keyframes slideIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+  .result.stone { background: rgba(248, 113, 113, 0.15); border: 1px solid rgba(248, 113, 113, 0.3); color: #fca5a5; }
+  .result.non-stone { background: rgba(34, 197, 94, 0.15); border: 1px solid rgba(34, 197, 94, 0.3); color: #86efac; }
+  .result .label { font-size: 1.5rem; font-weight: 800; margin-bottom: 4px; text-transform: capitalize; }
+  .result .note { font-size: 0.85rem; color: #94a3b8; }
+
+  .status { margin-top: 14px; font-size: 0.85rem; color: #94a3b8; min-height: 1.2em; text-align: center; }
+  .status.error { color: #f87171; }
+  .status.ok { color: #86efac; }
+  footer { margin-top: 32px; font-size: 0.75rem; color: #64748b; text-align: center; }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>Kidney Stone Detection</h1>
+  <p class="sub">Upload a CT scan image &mdash; PyTorch VGG16 classifier</p>
+</header>
+
+<div class="card">
+  <div class="drop-zone" id="dropZone" role="button" tabindex="0">
+    <p id="zoneText">Click to upload or drag an image here</p>
+    <p class="hint">JPG / PNG &bull; Max ~5 MB</p>
+    <input type="file" id="fileInput" accept="image/jpeg,image/png,image/jpg">
+  </div>
+
+  <div class="preview" id="preview">
+    <img id="previewImg" alt="Preview">
+    <button type="button" class="remove" id="removeBtn">Remove</button>
+  </div>
+
+  <button type="button" class="predict" id="predictBtn">Classify Image</button>
+
+  <div class="result" id="result">
+    <div class="label" id="resultLabel">--</div>
+    <div class="note" id="resultNote"></div>
+  </div>
+
+  <div class="status" id="status"></div>
+</div>
+
+<footer>
+  Backend: FastAPI + PyTorch &bull; POST /predict
+</footer>
+
+<script>
+(function() {
+  const dropZone = document.getElementById('dropZone');
+  const fileInput = document.getElementById('fileInput');
+  const preview = document.getElementById('preview');
+  const previewImg = document.getElementById('previewImg');
+  const removeBtn = document.getElementById('removeBtn');
+  const predictBtn = document.getElementById('predictBtn');
+  const result = document.getElementById('result');
+  const resultLabel = document.getElementById('resultLabel');
+  const resultNote = document.getElementById('resultNote');
+  const status = document.getElementById('status');
+  const zoneText = document.getElementById('zoneText');
+
+  let selectedFile = null;
+  let API_BASE = window.location.origin; // same-origin when served by FastAPI
+
+  function setStatus(msg, kind) {
+    status.textContent = msg;
+    status.className = 'status' + (kind ? ' ' + kind : '');
+  }
+
+  function clearResult() {
+    result.style.display = 'none';
+    resultLabel.textContent = '--';
+    resultNote.textContent = '';
+    predictBtn.style.display = 'none';
+    preview.style.display = 'none';
+    selectedFile = null;
+    zoneText.textContent = 'Click to upload or drag an image here';
+    setStatus('');
+  }
+
+  // ---- file selection ----
+  fileInput.addEventListener('change', function(e) {
+    const f = e.target.files[0];
+    if (!f) return;
+    handleFile(f);
+  });
+
+  // ---- drag & drop ----
+  dropZone.addEventListener('click', function() { fileInput.click(); });
+  dropZone.addEventListener('dragover', function(e) { e.preventDefault(); dropZone.classList.add('dragover'); });
+  dropZone.addEventListener('dragleave', function() { dropZone.classList.remove('dragover'); });
+  dropZone.addEventListener('drop', function(e) {
+    e.preventDefault();
+    dropZone.classList.remove('dragover');
+    const f = e.dataTransfer.files[0];
+    if (f && f.type.startsWith('image/')) handleFile(f);
+    else setStatus('Please drop a valid image file.', 'error');
+  });
+  dropZone.addEventListener('keydown', function(e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); fileInput.click(); } });
+
+  removeBtn.addEventListener('click', clearResult);
+
+  function handleFile(file) {
+    if (!file.type.startsWith('image/')) {
+      setStatus('Please select an image file.', 'error');
+      return;
+    }
+    if (file.size > 5 * 1024 * 1024) {
+      setStatus('File too large (max 5 MB).', 'error');
+      return;
+    }
+    selectedFile = file;
+    const reader = new FileReader();
+    reader.onload = function(ev) {
+      previewImg.src = ev.target.result;
+      preview.style.display = 'block';
+      predictBtn.style.display = 'block';
+      zoneText.textContent = file.name + ' (' + (file.size / 1024 / 1024).toFixed(2) + ' MB)';
+      result.style.display = 'none';
+      setStatus('Ready. Click Classify Image.');
+    };
+    reader.readAsDataURL(file);
+  }
+
+  // ---- predict ----
+  predictBtn.addEventListener('click', async function() {
+    if (!selectedFile) return;
+    predictBtn.disabled = true;
+    predictBtn.textContent = 'Classifying...';
+    result.style.display = 'none';
+    setStatus('Sending to backend...');
+
+    try {
+      const base64 = await fileToBase64(selectedFile);
+      // strip data URI prefix: backend expects raw base64
+      const rawBase64 = base64.split(',')[1];
+
+      const res = await fetch(API_BASE + '/predict', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ image: rawBase64 })
+      });
+
+      if (!res.ok) throw new Error('Server responded ' + res.status);
+
+      const data = await res.json();
+      // backend returns [{"image": "Stone"}]
+      const label = Array.isArray(data) && data[0] ? String(data[0].image || 'Unknown') : 'Unknown';
+      const lower = label.toLowerCase();
+
+      resultLabel.textContent = label;
+      resultNote.textContent = lower === 'stone' ? 'Kidney stone detected.' : 'No kidney stone detected.';
+      result.className = 'result ' + (lower === 'stone' ? 'stone' : 'non-stone');
+      result.style.display = 'block';
+      setStatus('Classification complete.', 'ok');
+    } catch (err) {
+      console.error(err);
+      setStatus('Prediction failed: ' + err.message, 'error');
+    } finally {
+      predictBtn.disabled = false;
+      predictBtn.textContent = 'Classify Image';
+    }
+  });
+
+  function fileToBase64(file) {
+    return new Promise((resolve, reject) => {
+      const r = new FileReader();
+      r.readAsDataURL(file);
+      r.onload = () => resolve(r.result);
+      r.onerror = (e) => reject(e);
+    });
+  }
+})();
+</script>
+
+</body>
+</html>
