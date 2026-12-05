@@ -137,6 +137,5 @@ Kidney-Disease-Classification-Research/
 │   │   └── stage_04_model_evaluation.py
 │   ├── utils/common.py
 │   └── constants/
-├── templates/index.html        # API frontend
 └── artifacts/                  # generated at runtime
 ```
