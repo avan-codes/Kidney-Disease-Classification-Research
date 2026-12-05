@@ -2,7 +2,7 @@ artifacts_root: artifacts
 
 data_ingestion:
   root_dir: artifacts/data_ingestion
-  source_URL: https://drive.google.com/uc?id=REPLACE_WITH_REAL_GOOGLE_DRIVE_FILE_ID
+  kaggle_dataset: orvile/axial-ct-imaging-dataset-kidney-stone-detection
   local_data_file: artifacts/data_ingestion/kidney_ct.zip
   unzip_dir: data/kidney_stone_classification_480
 
@@ -22,3 +22,8 @@ evaluation:
   training_data: data/kidney_stone_classification_480
   class_indices_path: artifacts/training/{model}_class_indices.json
   metrics_path: artifacts/evaluation/{model}_metrics.json
+
+results:
+  root_dir: results
+  metrics_dir: results/metrics
+  figures_dir: results/figures

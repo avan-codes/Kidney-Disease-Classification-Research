@@ -19,10 +19,10 @@ class DataIngestionTrainingPipeline:
 
 if __name__ == '__main__':
     try:
-        logger.info(">>>>>> stage " + STAGE_NAME + " started <<<<<<")
+        logger.info("stage " + STAGE_NAME + " started <<<<<<")
         obj = DataIngestionTrainingPipeline()
         obj.main()
-        logger.info(">>>>>> stage " + STAGE_NAME + " completed <<<<<<\n\nx==========x")
+        logger.info("stage " + STAGE_NAME + " completed ")
     except Exception as e:
         logger.exception(e)
         raise e

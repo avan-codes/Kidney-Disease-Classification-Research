@@ -20,6 +20,7 @@ class ConfigurationManager:
         self.config = read_yaml(config_filepath)
         self.params = read_yaml(params_filepath)
         create_directories([self.config.artifacts_root])
+        create_directories([self.config.results.root_dir, self.config.results.metrics_dir, self.config.results.figures_dir])
 
     def get_data_ingestion_config(self) -> DataIngestionConfig:
         config = self.config.data_ingestion
@@ -27,7 +28,7 @@ class ConfigurationManager:
 
         data_ingestion_config = DataIngestionConfig(
             root_dir=Path(config.root_dir),
-            source_URL=config.source_URL,
+            kaggle_dataset=config.kaggle_dataset,
             local_data_file=Path(config.local_data_file),
             unzip_dir=Path(config.unzip_dir)
         )
@@ -82,7 +83,9 @@ class ConfigurationManager:
             params_early_stopping=params.EARLY_STOPPING,
             params_patience=params.PATIENCE,
             class_indices_path=class_indices_path,
-            params_model=model_name
+            params_model=model_name,
+            metrics_path=Path(str(self.config.evaluation.metrics_path).format(model=model_name)),
+            figures_dir=Path(str(self.config.results.figures_dir))
         )
 
         return training_config
@@ -102,6 +105,7 @@ class ConfigurationManager:
             metrics_path=metrics_path,
             params_image_size=params.IMAGE_SIZE,
             params_batch_size=params.BATCH_SIZE,
-            params_model=model_name
+            params_model=model_name,
+            figures_dir=Path(str(self.config.results.figures_dir))
         )
         return eval_config_obj

@@ -10,6 +10,9 @@ import numpy as np
 from PIL import Image
 from torch.utils.data import Dataset, DataLoader
 from sklearn.metrics import accuracy_score, precision_score, recall_score, f1_score, confusion_matrix
+import matplotlib
+matplotlib.use("Agg")
+import matplotlib.pyplot as plt
 
 from cnnClassifier.entity.config_entity import TrainingConfig
 from cnnClassifier import logger
@@ -91,6 +94,7 @@ class Training:
 
         n = len(train_ds)
         idx = list(range(n))
+        random.shuffle(idx)
         split = int(0.8 * n)
         train_idx, val_idx = idx[:split], idx[split:]
 
@@ -214,5 +218,56 @@ class Training:
         with open(history_path, "w") as f:
             json.dump(history, f, indent=4)
         logger.info("Saved training history to " + str(history_path))
+
+        # save results to results folder
+        model_name = self.config.params_model
+        figures_dir = Path(self.config.figures_dir)
+        metrics_dir = Path(self.config.metrics_path).parent
+        metrics_dir.mkdir(parents=True, exist_ok=True)
+        figures_dir.mkdir(parents=True, exist_ok=True)
+
+        final = history[-1]
+        result_metrics = {
+            "model": model_name,
+            "epochs_trained": len(history),
+            "final_train_loss": final["train_loss"],
+            "final_train_acc": final["train_acc"],
+            "final_val_loss": final["val_loss"],
+            "final_val_acc": final["val_acc"],
+            "final_precision": final["precision"],
+            "final_recall": final["recall"],
+            "final_f1": final["f1"],
+        }
+        result_path = metrics_dir / f"{model_name}_metrics.json"
+        with open(result_path, "w") as f:
+            json.dump(result_metrics, f, indent=4)
+        logger.info("Saved training metrics to " + str(result_path))
+
+        epochs = [h["epoch"] for h in history]
+        train_loss = [h["train_loss"] for h in history]
+        val_loss = [h["val_loss"] for h in history]
+        train_acc = [h["train_acc"] for h in history]
+        val_acc = [h["val_acc"] for h in history]
+
+        fig, axes = plt.subplots(1, 2, figsize=(10, 4))
+        axes[0].plot(epochs, train_loss, label="train loss")
+        axes[0].plot(epochs, val_loss, label="val loss")
+        axes[0].set_title(f"{model_name} - Loss")
+        axes[0].set_xlabel("Epoch")
+        axes[0].set_ylabel("Loss")
+        axes[0].legend()
+        axes[0].grid(True, alpha=0.3)
+        axes[1].plot(epochs, train_acc, label="train acc")
+        axes[1].plot(epochs, val_acc, label="val acc")
+        axes[1].set_title(f"{model_name} - Accuracy")
+        axes[1].set_xlabel("Epoch")
+        axes[1].set_ylabel("Accuracy")
+        axes[1].legend()
+        axes[1].grid(True, alpha=0.3)
+        plt.tight_layout()
+        plot_path = figures_dir / f"{model_name}_training_history.png"
+        plt.savefig(plot_path, dpi=150)
+        plt.close(fig)
+        logger.info("Saved training plot to " + str(plot_path))
 
         self.history = history

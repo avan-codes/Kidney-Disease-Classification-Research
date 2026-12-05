@@ -8,6 +8,9 @@ import numpy as np
 from PIL import Image
 from torch.utils.data import Dataset, DataLoader
 from sklearn.metrics import accuracy_score, precision_score, recall_score, f1_score, confusion_matrix, classification_report
+import matplotlib
+matplotlib.use("Agg")
+import matplotlib.pyplot as plt
 
 from cnnClassifier.entity.config_entity import EvaluationConfig
 from cnnClassifier.utils.common import save_json
@@ -63,8 +66,10 @@ class Evaluation:
 
         val_ds = _FolderDataset(data_dir, transform=lambda img: val_transform(img, img_size))
         n = len(val_ds)
+        idx = list(range(n))
+        random.shuffle(idx)
         split = int(0.8 * n)
-        val_idx = list(range(split, n))
+        val_idx = idx[split:]
         val_subset = torch.utils.data.Subset(val_ds, val_idx)
         self.val_loader = DataLoader(
             val_subset, batch_size=bs, shuffle=False, num_workers=0
@@ -115,8 +120,38 @@ class Evaluation:
             "classification_report": classification_report(all_labels, all_preds, output_dict=True, zero_division=0)
         }
         self.save_score()
+        self.save_confusion_matrix(cm)
         logger.info("Evaluation metrics: " + str(self.metrics))
 
     def save_score(self):
         save_json(path=Path(self.config.metrics_path), data=self.metrics)
         logger.info("Saved metrics to " + str(self.config.metrics_path))
+
+    def save_confusion_matrix(self, cm):
+        figures_dir = Path(self.config.figures_dir)
+        figures_dir.mkdir(parents=True, exist_ok=True)
+        model_name = self.config.params_model
+        fig, ax = plt.subplots(figsize=(5, 4))
+        im = ax.imshow(cm, interpolation="nearest", cmap=plt.cm.Blues)
+        ax.figure.colorbar(im, ax=ax)
+        ax.set(
+            xticks=np.arange(cm.shape[1]),
+            yticks=np.arange(cm.shape[0]),
+            xticklabels=["Non-Stone", "Stone"],
+            yticklabels=["Non-Stone", "Stone"],
+            ylabel="True label",
+            xlabel="Predicted label",
+            title=f"{model_name} - Confusion Matrix",
+        )
+        plt.setp(ax.get_xticklabels(), rotation=45, ha="right")
+        thresh = cm.max() / 2.0
+        for i in range(cm.shape[0]):
+            for j in range(cm.shape[1]):
+                ax.text(j, i, format(cm[i, j], "d"),
+                        ha="center", va="center",
+                        color="white" if cm[i, j] > thresh else "black")
+        fig.tight_layout()
+        plot_path = figures_dir / f"{model_name}_confusion_matrix.png"
+        plt.savefig(plot_path, dpi=150)
+        plt.close(fig)
+        logger.info("Saved confusion matrix plot to " + str(plot_path))

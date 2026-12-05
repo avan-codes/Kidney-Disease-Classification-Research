@@ -5,7 +5,7 @@ from pathlib import Path
 @dataclass(frozen=True)
 class DataIngestionConfig:
     root_dir: Path
-    source_URL: str
+    kaggle_dataset: str
     local_data_file: Path
     unzip_dir: Path
 
@@ -40,6 +40,8 @@ class TrainingConfig:
     params_patience: int
     class_indices_path: Path
     params_model: str
+    metrics_path: Path
+    figures_dir: Path
 
 
 @dataclass(frozen=True)
@@ -51,3 +53,4 @@ class EvaluationConfig:
     params_image_size: list
     params_batch_size: int
     params_model: str
+    figures_dir: Path

@@ -9,7 +9,8 @@ LEARNING_RATE: 0.001
 MODELS:
   - vgg16
   - resnet50
+  - googlenet
   - custom_cnn
-DROPOUT: 0.5
+DROPOUT: 0.3
 EARLY_STOPPING: True
 PATIENCE: 5

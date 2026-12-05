@@ -1,5 +1,5 @@
 import os
-import zipfile
+import shutil
 from pathlib import Path
 from cnnClassifier import logger
 from cnnClassifier.entity.config_entity import DataIngestionConfig
@@ -9,11 +9,35 @@ class DataIngestion:
     def __init__(self, config: DataIngestionConfig):
         self.config = config
 
+    def _find_class_dirs(self, root):
+        stone_dir = None
+        non_stone_dir = None
+        stone_orig = None
+        non_stone_orig = None
+        for dirpath, dirnames, _ in os.walk(root):
+            parent = os.path.basename(dirpath)
+            is_original = "original" in parent.lower()
+            for name in dirnames:
+                if name.lower() == "stone":
+                    target = os.path.join(dirpath, name)
+                    if is_original and stone_orig is None:
+                        stone_orig = target
+                    elif stone_dir is None:
+                        stone_dir = target
+                elif name.lower() == "non-stone":
+                    target = os.path.join(dirpath, name)
+                    if is_original and non_stone_orig is None:
+                        non_stone_orig = target
+                    elif non_stone_dir is None:
+                        non_stone_dir = target
+            if stone_orig and non_stone_orig:
+                return stone_orig, non_stone_orig
+        if stone_orig and non_stone_orig:
+            return stone_orig, non_stone_orig
+        return stone_dir, non_stone_dir
+
     def download_file(self) -> str:
-        '''
-        Fetch data from the url (Google Drive shareable link).
-        If the dataset is already present at unzip_dir, skip download.
-        '''
+       #dataset download
         unzip_path = Path(self.config.unzip_dir)
         if unzip_path.exists():
             classes = [d for d in unzip_path.iterdir() if d.is_dir()]
@@ -23,44 +47,46 @@ class DataIngestion:
                 )
                 return str(unzip_path)
 
-        dataset_url = self.config.source_URL
-        zip_download_dir = str(self.config.local_data_file)
-        os.makedirs(os.path.dirname(zip_download_dir), exist_ok=True)
-        logger.info(f"Downloading data from {dataset_url} into file {zip_download_dir}")
-
+        kaggle_dataset = self.config.kaggle_dataset
         try:
-            import gdown
-            if "drive.google.com" in dataset_url:
-                file_id = dataset_url.split("/")[-2]
-                prefix = "https://drive.google.com/uc?export=download&id="
-                gdown.download(prefix + file_id, zip_download_dir)
-            else:
-                gdown.download(dataset_url, zip_download_dir)
+            import kagglehub
+            logger.info(f"Downloading dataset from Kaggle: {kaggle_dataset}")
+            source_root = kagglehub.dataset_download(kaggle_dataset)
+            logger.info(f"Kaggle dataset available at: {source_root}")
         except Exception as e:
             raise FileNotFoundError(
-                f"Download failed and no local dataset found at {unzip_path}. "
-                f"Place your dataset there or set a valid source_URL. Error: {e}"
+                f"Kaggle download failed and no local dataset found at {unzip_path}. "
+                f"Install kagglehub and set kaggle_dataset in config/config.yaml. Error: {e}"
             )
 
-        if not os.path.exists(zip_download_dir) or os.path.getsize(zip_download_dir) == 0:
-            raise FileNotFoundError(f"Download failed or produced empty file: {zip_download_dir}")
+        stone_dir, non_stone_dir = self._find_class_dirs(source_root)
+        if not stone_dir or not non_stone_dir:
+            raise FileNotFoundError(
+                f"Could not locate Stone and Non-Stone class folders inside {source_root}"
+            )
 
-        logger.info(f"Downloaded data from {dataset_url} into file {zip_download_dir}")
-        return zip_download_dir
+        os.makedirs(unzip_path, exist_ok=True)
+        dest_stone = unzip_path / "Stone"
+        dest_non_stone = unzip_path / "Non-Stone"
+
+        if not dest_stone.exists():
+            shutil.copytree(stone_dir, dest_stone)
+            logger.info(f"Copied Stone images to {dest_stone}")
+        if not dest_non_stone.exists():
+            shutil.copytree(non_stone_dir, dest_non_stone)
+            logger.info(f"Copied Non-Stone images to {dest_non_stone}")
+
+        classes = [d for d in unzip_path.iterdir() if d.is_dir()]
+        logger.info(
+            f"Dataset ready at {unzip_path} with classes: {[c.name for c in classes]}"
+        )
+        return str(unzip_path)
 
     def extract_zip_file(self):
-        """
-        Extracts the zip file into the data directory.
-        Function returns None
-        """
-        zip_file_path = str(self.config.local_data_file)
         unzip_path = str(self.config.unzip_dir)
-        if not os.path.exists(zip_file_path):
-            logger.info(f"No zip file at {zip_file_path}; using existing data at {unzip_path}")
-            return
-        if not zipfile.is_zipfile(zip_file_path):
-            raise ValueError(f"File is not a valid zip archive: {zip_file_path}")
-        os.makedirs(unzip_path, exist_ok=True)
-        with zipfile.ZipFile(zip_file_path, 'r') as zip_ref:
-            zip_ref.extractall(unzip_path)
-        logger.info(f"Extracted zip file to {unzip_path}")
+        if os.path.exists(unzip_path):
+            classes = [d for d in os.listdir(unzip_path)
+                       if os.path.isdir(os.path.join(unzip_path, d))]
+            logger.info(f"Using extracted data at {unzip_path} with classes: {classes}")
+        else:
+            logger.info(f"No data directory at {unzip_path}; run download_file first.")
