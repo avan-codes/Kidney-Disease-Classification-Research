@@ -1,0 +1,28 @@
+[build-system]
+requires = ["setuptools>=61.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "cnnClassifier"
+version = "0.0.1"
+description = "Kidney Disease Classification from CT scans — research project comparing VGG16, ResNet50, GoogLeNet, and Custom CNN"
+requires-python = ">=3.8"
+authors = [
+    { name = "avan-codes", email = "pranjalsaini05858@gmail.com" }
+]
+keywords = ["kidney-disease", "ct-scan", "classification", "vgg16", "resnet50", "googlenet", "custom-cnn", "pytorch"]
+classifiers = [
+    "Programming Language :: Python :: 3",
+    "License :: OSI Approved :: MIT License",
+    "Operating System :: OS Independent",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest",
+    "black",
+    "flake8",
+]
+
+[tool.setuptools.packages.find]
+where = ["src"]
