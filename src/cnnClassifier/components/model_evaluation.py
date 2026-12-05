@@ -68,6 +68,7 @@ class Evaluation:
         val_ds = _FolderDataset(data_dir, transform=lambda img: val_transform(img, img_size))
         n = len(val_ds)
         idx = list(range(n))
+        random.seed(42)
         random.shuffle(idx)
         split = int(0.8 * n)
         val_idx = idx[split:]

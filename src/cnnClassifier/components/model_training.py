@@ -94,6 +94,7 @@ class Training:
 
         n = len(train_ds)
         idx = list(range(n))
+        random.seed(42)
         random.shuffle(idx)
         split = int(0.8 * n)
         train_idx, val_idx = idx[:split], idx[split:]

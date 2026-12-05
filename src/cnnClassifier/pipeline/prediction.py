@@ -22,7 +22,7 @@ class PredictionPipeline:
         self.idx_to_label = (
             {v: k for k, v in self.class_indices.items()}
             if self.class_indices
-            else {0: "Normal", 1: "Tumor"}
+            else {0: "Non-Stone", 1: "Stone"}
         )
 
     def _load_model(self):
