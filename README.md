@@ -1,6 +1,6 @@
 # Kidney Disease Classification — CT Scan (Stone vs Non-Stone)
 
-Research project comparing **VGG16**, **ResNet50**, **GoogLeNet (Inception-v1)**, and a **Custom CNN** for binary kidney-stone classification from axial CT-scan images. Built with **PyTorch**, packaged as `cnnClassifier`, and trained/evaluated on a 480-image CT dataset (240 Stone / 240 Non-Stone).
+Research project comparing **VGG16**, **ResNet50**, **GoogLeNet (Inception-v1)**, and a **Custom CNN** for binary kidney-stone classification from axial CT-scan images. Built with **PyTorch**, packaged as `cnnClassifier`, and trained/evaluated on a 3,364-image CT dataset (1,577 Stone / 1,787 Non-Stone) from Kaggle (`orvile/axial-ct-imaging-dataset-kidney-stone-detection`).
 
 > ⚠️ **Not a medical device.** Not intended for clinical diagnosis. Results are research-grade and may not generalize to other hospitals/scanners.
 
@@ -56,7 +56,9 @@ pred.predict()
 
 ## Trained Models & Metrics
 
-All models were trained for **20 epochs**, batch size **16**, image size **224×224×3**, Adam optimizer, `CrossEntropyLoss`, ImageNet transfer learning (except Custom CNN), dropout **0.3**, early stopping patience **5**. Test set: 96 images.
+All models were trained for **20 epochs**, batch size **16**, image size **224×224×3**, Adam optimizer, `CrossEntropyLoss`, ImageNet transfer learning (except Custom CNN), dropout **0.3**, early stopping patience **5**. Train/val split: 80/20 (~2,691 train / ~673 val on the full 3,364-image dataset).
+
+> 📋 The metrics table below reflects results from an earlier 480-image subset run. Re-run training on the full 3,364-image dataset for current numbers.
 
 | Model | Accuracy | Precision | Recall | F1-score | Loss |
 |-------|----------|-----------|--------|----------|------|
@@ -396,4 +398,4 @@ MIT License. See `pyproject.toml` / `setup.py` for package metadata.
 
 ## Disclaimer
 
-This is an academic research project trained on a single 480-image CT-scan dataset. Performance may not generalize to other scanners, protocols, or patient populations. **Do not use for medical diagnosis or treatment decisions.**
+This is an academic research project trained on the 3,364-image kidney CT-scan dataset (1,577 Stone / 1,787 Non-Stone). Performance may not generalize to other scanners, protocols, or patient populations. **Do not use for medical diagnosis or treatment decisions.**

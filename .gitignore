@@ -163,3 +163,4 @@ artifacts/*
 
 # Trained model weights (stored on Hugging Face with LFS, not in git)
 *.pth
+data/
